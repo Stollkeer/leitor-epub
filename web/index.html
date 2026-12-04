@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leitor EPUB</title>
+<link rel="stylesheet" href="reader.css">
+</head>
+<body class="theme-light no-book">
+
+<!-- Library: shown when no book is open -->
+<main id="library" aria-labelledby="lib-title">
+  <div class="lib-inner">
+    <h1 id="lib-title">Leitor EPUB</h1>
+    <p class="lib-lede">Abra um livro ou arraste um arquivo .epub para esta janela.</p>
+    <button id="lib-open" class="btn-primary" type="button">Abrir livro…<kbd>Ctrl+O</kbd></button>
+    <section id="recent-wrap" hidden>
+      <h2>Continuar lendo</h2>
+      <ul id="recent"></ul>
+    </section>
+  </div>
+</main>
+
+<!-- Reader -->
+<div id="reader" hidden>
+  <header id="bar">
+    <button class="icon" id="btn-toc" type="button" title="Sumário (T)" aria-label="Sumário">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <button class="icon" id="btn-library" type="button" title="Biblioteca" aria-label="Biblioteca">
+      <svg viewBox="0 0 24 24"><path d="M5 4v16M9 4v16M13 5l4 15"/></svg>
+    </button>
+    <div id="book-head">
+      <span id="book-title"></span>
+      <span id="book-author"></span>
+    </div>
+    <button class="icon" id="btn-search" type="button" title="Buscar no livro (Ctrl+F)" aria-label="Buscar no livro">
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+    </button>
+    <button class="icon" id="btn-settings" type="button" title="Aparência" aria-label="Aparência" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M3 19L8.5 5h1L15 19M5.2 14h7.6"/><path d="M16 19l3-7.5 3 7.5M17 17h4"/></svg>
+    </button>
+    <button class="icon" id="btn-full" type="button" title="Tela cheia (F11)" aria-label="Tela cheia">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    </button>
+  </header>
+
+  <div id="stage">
+    <button class="turn" id="turn-prev" type="button" aria-label="Página anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <!-- pages mode: two frames, the next chapter loads in the hidden one and swaps in when ready -->
+    <div id="frame-wrap"><iframe id="page" title="Página do livro"></iframe><iframe id="page2" class="back" title="Página do livro" tabindex="-1"></iframe></div>
+    <!-- scroll mode: the whole book in one column, one frame per chapter -->
+    <div id="flow" hidden></div>
+    <button class="turn" id="turn-next" type="button" aria-label="Próxima página"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div id="loading" hidden></div>
+  </div>
+
+  <footer id="foot">
+    <div id="foot-text">
+      <span id="chapter-name"></span>
+      <button id="back-chip" type="button" title="Alt+←" hidden>Voltar para onde estava</button>
+      <span id="page-count"></span>
+      <span id="percent"></span>
+    </div>
+    <div id="spine" role="slider" tabindex="0" aria-label="Posição no livro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="spine-fill"></div>
+      <div id="spine-ticks"></div>
+      <div id="spine-hover" hidden></div>
+    </div>
+  </footer>
+
+  <!-- Table of contents -->
+  <aside id="toc-panel" class="panel left" aria-label="Sumário" hidden>
+    <div class="panel-head"><h2>Sumário</h2><button class="icon close" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <nav id="toc"></nav>
+  </aside>
+
+  <!-- Search -->
+  <aside id="search-panel" class="panel right" aria-label="Buscar" hidden>
+    <div class="panel-head"><h2>Buscar no livro</h2><button class="icon close" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <form id="search-form"><input id="search-input" type="search" placeholder="Palavra ou trecho" autocomplete="off"></form>
+    <p id="search-status"></p>
+    <ol id="search-results"></ol>
+  </aside>
+
+  <!-- Appearance -->
+  <div id="settings" class="pop" role="dialog" aria-label="Aparência" hidden>
+    <div class="row">
+      <span class="label">Tema</span>
+      <div class="seg" data-key="theme">
+        <button type="button" data-v="light" class="sw sw-light">Claro</button>
+        <button type="button" data-v="sepia" class="sw sw-sepia">Sépia</button>
+        <button type="button" data-v="dark" class="sw sw-dark">Noite</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Leitura</span>
+      <div class="seg" data-key="flow">
+        <button type="button" data-v="paged" title="Páginas lado a lado; vire com as setas, a roda do mouse ou um clique nas bordas">Páginas</button>
+        <button type="button" data-v="scroll" title="O capítulo rola como um PDF; Page Down e Espaço avançam uma tela por vez">Rolagem</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Tamanho</span>
+      <div class="stepper">
+        <button type="button" id="font-down" aria-label="Diminuir letra">A−</button>
+        <output id="font-size">100%</output>
+        <button type="button" id="font-up" aria-label="Aumentar letra">A+</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Fonte</span>
+      <div class="seg wrap" data-key="font">
+        <button type="button" data-v="original">Do livro</button>
+        <button type="button" data-v="sitka" style="font-family:'Sitka Text',Georgia,serif">Sitka</button>
+        <button type="button" data-v="georgia" style="font-family:Georgia,serif">Georgia</button>
+        <button type="button" data-v="palatino" style="font-family:'Palatino Linotype',Palatino,serif">Palatino</button>
+        <button type="button" data-v="sans" style="font-family:'Segoe UI',sans-serif">Segoe UI</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Entrelinha</span>
+      <div class="seg" data-key="lineHeight">
+        <button type="button" data-v="0">Do livro</button>
+        <button type="button" data-v="1.4">1,4</button>
+        <button type="button" data-v="1.6">1,6</button>
+        <button type="button" data-v="1.85">1,85</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Margens</span>
+      <div class="seg" data-key="margin">
+        <button type="button" data-v="s">Estreitas</button>
+        <button type="button" data-v="m">Médias</button>
+        <button type="button" data-v="l">Largas</button>
+      </div>
+    </div>
+    <div class="row" id="row-columns">
+      <span class="label">Colunas</span>
+      <div class="seg" data-key="columns">
+        <button type="button" data-v="auto">Automático</button>
+        <button type="button" data-v="1">Uma</button>
+        <button type="button" data-v="2">Duas</button>
+        <button type="button" data-v="3">Três</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Alinhamento</span>
+      <div class="seg" data-key="align">
+        <button type="button" data-v="original">Do livro</button>
+        <button type="button" data-v="justify">Justificado</button>
+        <button type="button" data-v="left">À esquerda</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">Interface</span>
+      <div class="seg" data-key="uiScale">
+        <button type="button" data-v="auto" title="Maior em telas 4K com pouca escala do Windows">Automática</button>
+        <button type="button" data-v="1">100%</button>
+        <button type="button" data-v="1.25">125%</button>
+        <button type="button" data-v="1.5">150%</button>
+        <button type="button" data-v="2">200%</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footnote popup -->
+  <div id="note" class="pop" role="dialog" aria-label="Nota" hidden>
+    <div id="note-body"></div>
+    <button type="button" id="note-go">Ir para a nota</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# build output and downloaded SDK (build.ps1 recreates both)
+dist/
+_deps/
+# books are never part of the repository
+*.epub
+# test screenshots, Python caches
+shots*/
+__pycache__/
+*.pyc
